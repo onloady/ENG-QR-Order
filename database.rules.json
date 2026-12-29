@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "boards": {
+      "$room": {
+        ".read": "$room.matches(/^[a-f0-9]{48}$/)",
+        "$order": {
+          ".write": "$room.matches(/^[a-f0-9]{48}$/)",
+          ".validate": "newData.hasChildren(['g','value','time','done'])",
+          "g": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 12"
+          },
+          "value": {
+            ".validate": "newData.isString() && newData.val().length <= 4096"
+          },
+          "time": {
+            ".validate": "newData.isString()"
+          },
+          "done": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}
