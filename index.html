@@ -1,10 +1,10 @@
 <!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>ENG · QR 주문</title>
 <style>
 *{box-sizing:border-box}body{max-width:1040px;margin:auto;padding:24px 14px;background:#f4f5fa;color:#202940;font:16px system-ui}header,section{display:flex;align-items:center;justify-content:space-between;gap:8px}section>*{flex:1}b{color:#5443de;font: bold 14px monospace;letter-spacing:2px}h1{font-size:25px;margin:8px 0 20px}h2{font-size:19px}aside,article,dialog{background:white;border:1px solid #dee2ef;padding:16px;border-radius:18px}nav,main{display:grid;gap:7px;grid-template-columns:repeat(6,1fr);margin:12px 0}main{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;gap:12px}button,label{display:block;text-align:center;font:600 15px system-ui;border:none;cursor:pointer;background:#edf0f7;color:#34415b;border-radius:11px;padding:13px 2px}button.active,#scan,#submit{background:#5546dc;color:white}#scan,#submit{width:100%;margin-bottom:8px;font-size:17px}article.active{border-color:#7666ed}small,p,footer{color:#626d82;font-size:13px}footer,p{text-align:center}span{color:#533ad0;background:#efedff;font-weight:bold;padding:8px 12px;border-radius:22px;font-size:13px}#filter{padding:10px}div{border-top:1px dashed #ddd;margin-top:12px;padding-top:10px}pre,output{font:600 16px system-ui;white-space:pre-wrap;overflow-wrap:anywhere}output{display:block;margin:12px 0;max-height:22vh;overflow:auto}.finish{background:#dcf6ee;color:#096853}.delete{color:#ae394a;background:white}dialog{width:min(420px,94%);color:inherit}dialog::backdrop{background:#15162fa6}video,textarea{width:100%;max-height:45vh;border-radius:10px;margin-top:10px;font:16px system-ui}textarea{padding:10px}#close{padding:10px 14px}[hidden]{display:none}@media(min-width:800px){nav{grid-template-columns:repeat(12,1fr)}}
-#share,#create{background:#5546dc;color:white;padding:12px 16px;margin:auto}#board{border:0}</style>
+#share,#create{background:#5546dc;color:white;padding:12px 16px;margin:auto}#board{border:0}.prep{background:#fff0cc;color:#875210}section button:disabled{background:#f4f5f8;color:#82889a;cursor:default}section button.delete{flex:.55}section button{font-size:14px}h1{white-space:nowrap}#total{font-size:12px;padding:7px}header{flex-wrap:wrap}</style>
 <b>QR ORDER</b><header><h1>QR 주문</h1><span id=total></span></header>
 <p id=state role=status>연결 중…</p><button id=share hidden>주문판 링크 복사</button><button id=create hidden>새 주문판 만들기</button><div id=board hidden><aside>주문을 받을 번호를 선택하세요<nav></nav><button id=scan></button><section><label>QR 사진 불러오기<input type=file accept="image/*" hidden></label><button id=manual>직접 입력</button></section></aside>
-<header><h2>전체 주문</h2><button id=filter>대기만 보기</button></header><main></main><footer>QR 내용은 공유 주문판에 저장됩니다.</footer></div><script src="config.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<header><h2>전체 주문</h2><button id=filter>미서빙만 보기</button></header><main></main><footer>QR 내용은 공유 주문판에 저장됩니다.</footer></div><script src="config.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <dialog><header><strong></strong><button id=close>닫기 ✕</button></header><video playsinline muted autoplay></video><textarea rows=4 placeholder="주문 내용"></textarea><output role=status></output><button id=submit>주문 등록</button></dialog>
 <script>/*
                                  Apache License
@@ -10368,26 +10368,33 @@ function add(value,g=num){return write(()=>ref.push().set({value,g,time:new Date
 start().catch(()=>{state.textContent='Firebase 설정과 인터넷 연결을 확인하세요.'})
 function el(parent,tag,t,cls='',fn){let e=document.createElement(tag);e.textContent=t;e.className=cls;if(fn)e.onclick=fn;parent.append(e);return e}
 function render(){
-let n=orders.filter(o=>!o.done).length
-$('#total').textContent='대기 '+n+' · 완료 '+(orders.length-n)
+function counts(rows){
+const served=rows.filter(o=>o.done).length,ready=rows.filter(o=>o.setup&&!o.done).length
+return '대기 '+(rows.length-ready-served)+' · 세팅 '+ready+' · 서빙 '+served
+}
+$('#total').textContent=counts(orders)
 $('#scan').textContent=num+'번 QR 스캔'
 $('nav').replaceChildren();$('main').replaceChildren()
 for(let i=1;i<=12;i++){
 let cls=i===num?'active':''
 el($('nav'),'button',i+'번',cls,()=>{num=i;render()})
 let card=el($('main'),'article','',cls),h=el(card,'header',''),list=orders.filter(o=>o.g===i),w=list.filter(o=>!o.done)
-el(h,'strong',i+'번');el(h,'span','대기 '+w.length+' · 완료 '+(list.length-w.length))
-if(!(waiting?w:list).length)el(card,'p',waiting?'대기 주문 없음':'아직 주문이 없어요')
+el(h,'strong',i+'번');el(h,'span',counts(list))
+if(!(waiting?w:list).length)el(card,'p',waiting?'미서빙 주문 없음':'아직 주문이 없어요')
 for(let o of waiting?w:list){
 let r=el(card,'div','')
-el(r,'small',(o.done?'✓ 완료':'● 대기')+' · '+o.time)
+el(r,'small',(o.done?'✓ 서빙 완료':o.setup?'✓ 세팅 완료':'● 대기')+' · '+o.time)
 el(r,'pre',o.value)
 let bar=el(r,'section','')
-el(bar,'button',o.done?'완료 취소':'주문 완료',o.done?'':'finish',()=>{write(()=>ref.child(o.id+'/done').set(!o.done))})
+const setBtn=el(bar,'button',o.setup||o.done?'세팅 취소':'세팅 완료',o.setup||o.done?'':'prep',()=>write(()=>ref.child(o.id+'/setup').set(!o.setup)))
+setBtn.disabled=!!o.done
+if(o.done)setBtn.textContent='✓ 세팅 완료'
+const serveBtn=el(bar,'button',o.done?'서빙 취소':'서빙 완료',o.done?'':'finish',()=>write(()=>ref.child(o.id).update({setup:true,done:!o.done})))
+serveBtn.disabled=!o.setup&&!o.done
 el(bar,'button','삭제','delete',()=>{if(confirm(i+'번 주문을 삭제할까요?\n'+o.value)){write(()=>ref.child(o.id).remove())}})
 }
 }}
-$('#filter').onclick=e=>{waiting=!waiting;e.target.textContent=waiting?'전체 보기':'대기만 보기';render()}
+$('#filter').onclick=e=>{waiting=!waiting;e.target.textContent=waiting?'전체 보기':'미서빙만 보기';render()}
 function stop(){epoch++;v.srcObject?.getTracks().forEach(t=>t.stop());v.srcObject=null}
 d.onclose=stop;$('#close').onclick=()=>d.close()
 function box(cam){$('dialog strong').textContent=num+'번 · '+(cam?'QR 스캔':'주문 입력');v.hidden=!cam;a.hidden=cam;a.value='';$('#submit').hidden=cam;msg.textContent='';d.showModal()}
